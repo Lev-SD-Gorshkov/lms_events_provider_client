@@ -13,9 +13,7 @@ if TYPE_CHECKING:
 
 class Event(Base):
     __tablename__ = 'events'
-    __table_args__ = (
-        Index('ix_events_event_time', 'event_time'), 
-    )
+    __table_args__ = (Index('ix_events_event_time', 'event_time'),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     place_id: Mapped[UUID] = mapped_column(ForeignKey('places.id'))
