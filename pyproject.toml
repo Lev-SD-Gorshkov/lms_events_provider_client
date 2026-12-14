@@ -20,10 +20,6 @@ dependencies = [
 [project.scripts]
 lms-events-provider-client = "lms_events_provider_client:main"
 
-[build-system]
-requires = ["uv_build>=0.13.14,<0.14.0"]
-build-backend = "uv_build"
-
 [dependency-groups]
 dev = [
     "ruff>=0.17.7",
@@ -39,3 +35,6 @@ select = ["E", "F", "I", "B", "UP", "C4"]
 
 [tool.ruff.format]
 quote-style = "single"
+
+[tool.uv]
+package = false
