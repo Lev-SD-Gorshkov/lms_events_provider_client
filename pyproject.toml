@@ -37,4 +37,4 @@ target-version = "py313"
 select = ["E", "F", "I", "B", "UP", "C4"]
 
 [tool.ruff.lint.per-file-ignores]
-"migrations/*" = ["UP", "I001"]
+"migrations/*" = ["UP", "I001", "E501"]
