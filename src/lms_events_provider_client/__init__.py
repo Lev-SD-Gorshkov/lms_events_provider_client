@@ -1,2 +1,2 @@
 def main() -> None:
-    print("Hello from lms-events-provider-client!")
+    print('Hello from lms-events-provider-client!')
