@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     postgres_password: str | None = None
     postgres_database_name: str | None = None
 
-    events_provider_base_url: str
-    events_provider_api_key: str
+    events_provider_base_url: str = ''
+    events_provider_api_key: str = ''
     sync_interval_seconds: int = 86400
     first_sync_changed_at: str = '2000-01-01'
     seats_cache_ttl_seconds: int = 30
@@ -48,4 +48,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]
+    return Settings()
