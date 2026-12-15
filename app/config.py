@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlparse, urlunparse
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,7 @@ class Settings(BaseSettings):
     postgres_username: str | None = None
     postgres_password: str | None = None
     postgres_database_name: str | None = None
+    postgres_connection_string: str | None = None
 
     events_provider_base_url: str = ''
     events_provider_api_key: str = ''
@@ -28,21 +30,24 @@ class Settings(BaseSettings):
     @model_validator(mode='before')
     @classmethod
     def build_database_url(cls, data: Any) -> Any:
-        if (
-            isinstance(data, dict)
-            and not data.get('database_url')
-            and data.get('postgres_host')
-        ):
-            data['database_url'] = str(
-                URL.create(
-                    'postgresql+asyncpg',
-                    username=data.get('postgres_username'),
-                    password=data.get('postgres_password'),
-                    host=data.get('postgres_host'),
-                    port=data.get('postgres_port'),
-                    database=data.get('postgres_database_name'),
-                )
+        if not isinstance(data, dict) or data.get('database_url'):
+            return data
+        conn = data.get('postgres_connection_string')
+        if conn:
+            parsed = urlparse(conn)
+            data['database_url'] = urlunparse(
+                parsed._replace(scheme='postgresql+asyncpg')
             )
+            return data
+        if data.get('postgres_host'):
+            data['database_url'] = URL.create(
+                'postgresql+asyncpg',
+                username=data.get('postgres_username'),
+                password=data.get('postgres_password'),
+                host=data.get('postgres_host'),
+                port=data.get('postgres_port'),
+                database=data.get('postgres_database_name'),
+            ).render_as_string(hide_password=False)
         return data
 
 
