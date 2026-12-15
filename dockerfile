@@ -15,6 +15,8 @@ RUN uv sync --frozen --no-dev
 COPY --chown=appuser:appuser . .
 RUN chmod +x start.sh
 
+RUN mkdir -p /tmp/uv-cache && chown -R appuser:appuser /tmp/uv-cache
+
 USER appuser
 
 CMD ["sh", "start.sh"]
