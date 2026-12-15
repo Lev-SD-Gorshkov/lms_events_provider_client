@@ -1,5 +1,3 @@
-import asyncio
-
 from fastapi import FastAPI
 from sqlalchemy import text
 
@@ -12,7 +10,7 @@ app = FastAPI(title='LMS Events Provider Client')
 async def health() -> dict[str, str]:
     try:
         async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-        return {"status": "ok", "db": "ok"}
+            await conn.execute(text('SELECT 1'))
+        return {'status': 'ok', 'db': 'ok'}
     except Exception as e:
-        return {"status": "degraded", "db": str(e)[:300]}
+        return {'status': 'degraded', 'db': str(e)[:300]}
