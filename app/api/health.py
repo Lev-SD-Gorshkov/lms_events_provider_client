@@ -3,15 +3,15 @@ from sqlalchemy import text
 
 from app.db import engine
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix='/api')
 
 
-@router.get("/health")
+@router.get('/health')
 async def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {'status': 'ok'}
 
 
-@router.get("/health/ready")
+@router.get('/health/ready')
 async def health_ready() -> dict[str, str]:
     try:
         async with engine.connect() as conn:
