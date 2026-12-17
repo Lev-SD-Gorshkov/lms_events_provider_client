@@ -23,12 +23,14 @@ lms-events-provider-client = "lms_events_provider_client:main"
 [dependency-groups]
 dev = [
     "ruff>=0.17.7",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
 ]
 
 [tool.ruff]
 line-length = 88
 target-version = "py313"
-extend-exclude = ["migrations"]
+extend-exclude = ["migrations", "PLAN.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "C4"]
