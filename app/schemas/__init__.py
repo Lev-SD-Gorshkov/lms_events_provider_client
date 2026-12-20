@@ -5,6 +5,7 @@ from app.schemas.event import (
     PlaceDetailResponse,
     PlaceResponse,
 )
+from app.schemas.sync import SyncTriggerResponse
 from app.schemas.ticket import (
     CancelTicketResponse,
     SeatsResponse,
@@ -20,6 +21,7 @@ __all__ = [
     'PlaceDetailResponse',
     'PlaceResponse',
     'SeatsResponse',
+    'SyncTriggerResponse',
     'TicketCreateRequest',
     'TicketCreateResponse',
 ]

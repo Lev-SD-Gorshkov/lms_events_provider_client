@@ -12,10 +12,14 @@ from fastapi import Request
 from app.db import SessionMaker
 from app.provider.client import EventsProviderClient
 from app.repositories.event_repository import SqlAlchemyEventRepository
+from app.repositories.place_repository import SqlAlchemyPlaceRepository
 from app.repositories.protocols import (
     EventRepository,
+    PlaceRepository,
+    SyncMetadataRepository,
     TicketRepository,
 )
+from app.repositories.sync_meta_repository import SqlAlchemySyncMetaRepository
 from app.repositories.ticket_repository import SqlAlchemyTicketRepository
 from app.services.cache import SeatsCacheProtocol
 from app.services.cancel_ticket import CancelTicketUsecase
@@ -23,6 +27,7 @@ from app.services.create_ticket import CreateTicketUsecase
 from app.services.get_event_details import GetEventDetailsUsecase
 from app.services.get_events import GetEventsUsecase
 from app.services.get_seats import GetSeatsUsecase
+from app.services.sync_events import SyncEventsUsecase
 
 __all__ = [
     'get_cancel_ticket_usecase',
@@ -30,6 +35,7 @@ __all__ = [
     'get_get_event_details_usecase',
     'get_get_events_usecase',
     'get_get_seats_usecase',
+    'get_sync_events_usecase',
 ]
 
 
@@ -43,6 +49,14 @@ def _ticket_repository() -> TicketRepository:
 
 def _provider_client(request: Request) -> EventsProviderClient:
     return request.app.state.client
+
+
+def _place_repository() -> PlaceRepository:
+    return SqlAlchemyPlaceRepository(session_factory=SessionMaker)
+
+
+def _sync_meta_repository() -> SyncMetadataRepository:
+    return SqlAlchemySyncMetaRepository(session_factory=SessionMaker)
 
 
 def _seats_cache(request: Request) -> SeatsCacheProtocol:
@@ -71,6 +85,15 @@ def get_get_events_usecase() -> GetEventsUsecase:
 
 def get_get_event_details_usecase() -> GetEventDetailsUsecase:
     return GetEventDetailsUsecase(event_repo=_event_repository())
+
+
+def get_sync_events_usecase(request: Request) -> SyncEventsUsecase:
+    return SyncEventsUsecase(
+        client=_provider_client(request),
+        event_repo=_event_repository(),
+        place_repo=_place_repository(),
+        sync_meta_repo=_sync_meta_repository(),
+    )
 
 
 def get_get_seats_usecase(request: Request) -> GetSeatsUsecase:
