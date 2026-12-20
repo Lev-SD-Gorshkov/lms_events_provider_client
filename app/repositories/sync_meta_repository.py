@@ -18,13 +18,13 @@ class SqlAlchemySyncMetaRepository:
 
     def _sync_meta_values(
         self,
-        sync_time: datetime,
+        last_sync_time: datetime,
         sync_status: str,
         last_changed_at: datetime | None,
     ) -> dict[str, object]:
         values = {
             'id': _SYNC_META_ID,
-            'last_sync_time': sync_time,
+            'last_sync_time': last_sync_time,
             'last_changed_at': last_changed_at,
             'sync_status': sync_status,
         }
@@ -32,12 +32,12 @@ class SqlAlchemySyncMetaRepository:
 
     async def upsert(
         self,
-        sync_time: datetime,
+        last_sync_time: datetime,
         last_changed_at: datetime | None,
         sync_status: str,
     ) -> SyncMeta:
         """Вставить или обновить единственную строку синк-метаданных."""
-        values = self._sync_meta_values(sync_time, sync_status, last_changed_at)
+        values = self._sync_meta_values(last_sync_time, sync_status, last_changed_at)
         stmt = (
             insert(SyncMeta)
             .values(values)
