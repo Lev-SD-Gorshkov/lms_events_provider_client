@@ -28,6 +28,7 @@ class EventsProviderClient:
             base_url=base_url,
             timeout=httpx.Timeout(10.0),
             headers={'x-api-key': api_key},
+            follow_redirects=True,
         )
         self._max_attempts = 3
 
