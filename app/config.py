@@ -12,7 +12,7 @@ class Settings(BaseSettings):
         env_file='.env', env_file_encoding='utf-8', extra='ignore'
     )
 
-    database_url: str | None = None
+    database_url: str = ''
 
     postgres_host: str | None = None
     postgres_port: int = 5432
@@ -49,6 +49,15 @@ class Settings(BaseSettings):
                 database=data.get('postgres_database_name'),
             ).render_as_string(hide_password=False)
         return data
+
+    @model_validator(mode='after')
+    def require_database_url(self) -> 'Settings':
+        if not self.database_url:
+            raise ValueError(
+                'database_url не задан: укажите DATABASE_URL '
+                'или POSTGRES_CONNECTION_STRING / POSTGRES_HOST'
+            )
+        return self
 
 
 @lru_cache
