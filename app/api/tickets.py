@@ -40,7 +40,7 @@ async def validate_ticket_body(request: Request) -> TicketCreateRequest:
     except ValidationError as exc:
         raise HTTPException(
             status_code=400, detail=jsonable_encoder(exc.errors())
-            ) from None
+        ) from None
 
 
 router = APIRouter(prefix='/api')
