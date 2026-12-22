@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from pydantic import ValidationError
 
 from app.api.dependencies import (
     get_cancel_ticket_usecase,
@@ -25,6 +27,21 @@ CreateTicketUsecaseDep = Annotated[
 CancelTicketUsecaseDep = Annotated[
     CancelTicketUsecase, Depends(get_cancel_ticket_usecase)
 ]
+
+
+async def validate_ticket_body(request: Request) -> TicketCreateRequest:
+    """Парсит и валидирует тело запроса, ошибки валидации отдаёт как 400."""
+    try:
+        payload = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Invalid JSON body') from None
+    try:
+        return TicketCreateRequest.model_validate(payload)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=400, detail=jsonable_encoder(exc.errors())
+            ) from None
+
 
 router = APIRouter(prefix='/api')
 
