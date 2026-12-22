@@ -15,6 +15,26 @@ from app.provider.errors import (
 )
 
 
+class FakeTransport(httpx.AsyncBaseTransport):
+    """Мок-транспорт: хранит запрошенные URL и отдаёт заранее заданные ответы.
+
+    Подменяет реальный транспорт httpx, чтобы httpx сам мог обрабатывать
+    редиректы (3xx с Location) в рамках одного запроса клиента.
+    """
+
+    def __init__(self, responses: dict[str, httpx.Response]) -> None:
+        self._responses = responses
+        self.requests: list[str] = []
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        self.requests.append(url)
+        response = self._responses.get(url)
+        if response is None:
+            return httpx.Response(404)
+        return response
+
+
 @pytest.fixture
 def client() -> EventsProviderClient:
     return EventsProviderClient(
@@ -55,6 +75,37 @@ async def test_events_page_success(client: EventsProviderClient) -> None:
         'https://api.example.com/api/events/?changed_at=2026-12-17',
         json=None,
     )
+
+
+@pytest.mark.asyncio
+async def test_events_page_follows_http_to_https_redirect(
+    client: EventsProviderClient,
+) -> None:
+    """Проверка follow_redirects=True: 308 с Location на http-URL,
+    валидный EventsPageDTO на целевом https-URL → события возвращаются
+    без исключений."""
+    base = 'http://api.example.com/api/events/?changed_at=2026-12-17'
+    target = 'https://api.example.com/api/events/?changed_at=2026-12-17'
+    page = {'next': None, 'previous': None, 'results': []}
+
+    transport = FakeTransport(
+        {
+            base: httpx.Response(
+                308,
+                headers={'location': target},
+            ),
+            target: httpx.Response(200, json=page),
+        }
+    )
+    client._client._transport = transport
+
+    result = await client.events_page(base)
+
+    assert isinstance(result, EventsPageDTO)
+    assert result.next is None
+    assert len(result.results) == 0
+    # httpx должен сначала зайти на http-URL, а затем на целевой https-URL.
+    assert transport.requests == [base, target]
 
 
 @pytest.mark.asyncio
@@ -168,7 +219,9 @@ async def test_retry_on_429_then_success(
 
 @pytest.mark.asyncio
 async def test_retry_exhausted_5xx(
-    client: EventsProviderClient, no_sleep: None, monkeypatch: pytest.MonkeyPatch
+    client: EventsProviderClient,
+    no_sleep: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """500 трижды → EventsProviderError после исчерпания retry."""
     r500 = _make_response(500, text='Internal Server Error')
@@ -187,9 +240,7 @@ async def test_transport_error_retry_then_success(
     """httpx.TransportError, затем 200 → retry."""
     r200 = _make_response(200, {'seats': ['A1']})
     with patch.object(
-        client._client,
-        'request',
-        side_effect=[httpx.ConnectTimeout('timeout'), r200],
+        client._client, 'request', side_effect=[httpx.ConnectTimeout('timeout'), r200]
     ) as mock_req:
         result = await client.seats('ev-1')
 
