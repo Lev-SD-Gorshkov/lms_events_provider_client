@@ -48,7 +48,7 @@ router = APIRouter(prefix='/api')
 
 @router.post('/tickets', status_code=201, response_model=TicketCreateResponse)
 async def create_ticket(
-    body: TicketCreateRequest,
+    body: Annotated[TicketCreateRequest, Depends(validate_ticket_body)],
     usecase: CreateTicketUsecaseDep,
 ) -> TicketCreateResponse:
     ticket_id = await usecase.create(
