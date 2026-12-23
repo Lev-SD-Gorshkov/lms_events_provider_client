@@ -79,7 +79,7 @@ class EventsProviderClient:
                 if attempt < self._max_attempts:
                     backoff = 2 ** (attempt - 1)
                     logger.warning(
-                        'TransportError (%s), retry %d%d in %ds',
+                        'TransportError (%s), retry %d/%d in %ds',
                         exc,
                         attempt,
                         self._max_attempts,
