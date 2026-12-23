@@ -13,10 +13,6 @@ class ValidationError(DomainError):
     """Значения корректны по формату, но невалидны семантически. -> 422."""
 
 
-class BadRequestError(DomainError):
-    """Некорректный аргумент запроса. -> 400."""
-
-
 class EventUnexpectedStatus(DomainError):
     """Событие не подходит к действию (не published, дедлайн прошёл). -> 409."""
 

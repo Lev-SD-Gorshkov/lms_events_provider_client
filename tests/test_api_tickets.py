@@ -23,7 +23,6 @@ from app.api.dependencies import (
 )
 from app.main import app
 from app.services.exceptions import (
-    BadRequestError,
     TicketNotFound,
     ValidationError,
 )
@@ -89,7 +88,7 @@ async def test_post_tickets_happy_path(client, create_usecase_mock) -> None:
 
 
 @pytest.mark.asyncio
-async def test_post_tickets_empty_first_name_422(client, create_usecase_mock) -> None:
+async def test_post_tickets_empty_first_name_400(client) -> None:
     body = {
         'event_id': str(uuid4()),
         'first_name': '',
@@ -98,26 +97,9 @@ async def test_post_tickets_empty_first_name_422(client, create_usecase_mock) ->
         'seat': 'A-1',
     }
     response = await client.post('/api/tickets', json=body)
-    assert response.status_code == 422
-    create_usecase_mock.create.assert_not_called()
+    assert response.status_code == 400
     assert isinstance(response.json()['detail'], list)
-
-
-@pytest.mark.asyncio
-async def test_post_tickets_invalid_uuid_event_id_422(
-    client, create_usecase_mock
-) -> None:
-    body = {
-        'event_id': 'not-a-uuid',
-        'first_name': 'Ivan',
-        'last_name': 'Petrov',
-        'email': 'ivan@example.co',
-        'seat': 'A-1',
-    }
-    response = await client.post('/api/tickets', json=body)
-    assert response.status_code == 422
-    create_usecase_mock.create.assert_not_called()
-    assert isinstance(response.json()['detail'], list)
+    assert any('first_name' in entry['loc'] for entry in response.json()['detail'])
 
 
 @pytest.mark.asyncio
@@ -133,15 +115,28 @@ async def test_post_tickets_usecase_validation_error_422(
 
 
 @pytest.mark.asyncio
-async def test_post_tickets_usecase_bad_request_error_400(
-    client, create_usecase_mock
-) -> None:
-    create_usecase_mock.create = AsyncMock(side_effect=BadRequestError('bad provider'))
-
-    response = await client.post('/api/tickets', json=_valid_body())
+async def test_post_tickets_invalid_body_400(client) -> None:
+    response = await client.post(
+        '/api/tickets',
+        json={'event_id': 'not-a-uuid', 'email': 'x'},
+    )
     assert response.status_code == 400
-    assert 'detail' in response.json()
-    assert isinstance(response.json()['detail'], str)
+    detail = response.json()['detail']
+    assert isinstance(detail, list)
+    fields = [entry['loc'][-1] for entry in detail]
+    assert 'event_id' in fields
+    assert 'email' in fields
+
+
+@pytest.mark.asyncio
+async def test_post_tickets_invalid_json_400(client) -> None:
+    response = await client.post(
+        '/api/tickets',
+        content='{oops',
+        headers={'Content-Type': 'application/json'},
+    )
+    assert response.status_code == 400
+    assert response.json()['detail'] == 'Invalid JSON body'
 
 
 @pytest.mark.asyncio
