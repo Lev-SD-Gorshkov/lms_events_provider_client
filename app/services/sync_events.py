@@ -74,7 +74,7 @@ class SyncEventsUsecase:
             client=self._client,
             first_url=self._client.first_events_url(changed_at.strftime('%Y-%m-%d')),
         )
-        async for event in paginator.aiter():
+        async for event in paginator:
             await self._place_repo.upsert(event.place)
             await self._event_repo.upsert(event)
 

@@ -12,13 +12,10 @@ class EventsPaginator:
         self._current_url: str | None = first_url
         self._buffer: deque[EventDTO] = deque()
 
-    def aiter(self) -> EventsPaginator:
-        return self
-
     def __aiter__(self) -> EventsPaginator:
         return self
 
-    async def anext(self) -> EventDTO:
+    async def __anext__(self) -> EventDTO:
         if not self._buffer:
             if self._current_url is None:
                 raise StopAsyncIteration
@@ -28,6 +25,3 @@ class EventsPaginator:
         if not self._buffer:
             raise StopAsyncIteration
         return self._buffer.popleft()
-
-    async def __anext__(self) -> EventDTO:
-        return await self.anext()
