@@ -140,8 +140,10 @@ async def test_get_events_page2_previous_contains_page1(
     assert body['count'] == 3
     assert body['previous'] is not None
     assert 'page=1' in body['previous']
+    assert 'page_size=1' in body['previous']
     assert body['next'] is not None
     assert 'page=3' in body['next']
+    assert 'page_size=1' in body['next']
 
 
 @pytest.mark.asyncio
