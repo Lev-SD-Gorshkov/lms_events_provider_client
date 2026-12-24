@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.statuses import EventStatus
+
 
 class PlaceResponse(BaseModel):
     """Справочные данные места (в ответе списка событий)."""
@@ -33,7 +35,7 @@ class EventResponse(BaseModel):
     place: PlaceResponse
     event_time: datetime
     registration_deadline: datetime
-    status: str
+    status: EventStatus
     number_of_visitors: int
 
 

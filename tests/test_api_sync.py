@@ -31,6 +31,7 @@ def client():
     хендлер упадёт с AttributeError.
     """
     app.state.sync_tasks = set()
+    app.state.sync_lock = asyncio.Lock()
     c = httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url=f'http://{TEST_HOST}',
@@ -85,3 +86,55 @@ async def test_trigger_sync_run_failure_still_200(client, sync_mock) -> None:
     assert response.status_code == 200
     assert response.json() == {'status': 'started'}
     await _drain_tasks()
+
+
+@pytest.mark.asyncio
+async def test_trigger_sync_conflict_while_running(client, sync_mock) -> None:
+    """Повторный POST /api/sync/trigger во время синка — 409."""
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_run() -> None:
+        started.set()
+        await release.wait()
+
+    sync_mock.run = AsyncMock(side_effect=slow_run)
+
+    first = await client.post('/api/sync/trigger')
+    assert first.status_code == 200
+    assert first.json() == {'status': 'started'}
+
+    # дожидаемся, пока задача реально стартовала и захватила lock
+    await asyncio.wait_for(started.wait(), timeout=1)
+
+    second = await client.post('/api/sync/trigger')
+    assert second.status_code == 409
+
+    # отпускаем синк и дожидаемся задачи, чтобы не оставить висящий lock
+    release.set()
+    await _drain_tasks()
+    sync_mock.run.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_trigger_sync_lock_released_after_finish(client, sync_mock) -> None:
+    """Завершившийся синк снимает блокировку — повторный триггер снова 200."""
+    done = asyncio.Event()
+
+    async def quick_run() -> None:
+        done.set()
+
+    sync_mock.run = AsyncMock(side_effect=quick_run)
+
+    first = await client.post('/api/sync/trigger')
+    assert first.status_code == 200
+
+    await asyncio.wait_for(done.wait(), timeout=1)
+    await _drain_tasks()  # даём done-callback снять lock
+
+    second = await client.post('/api/sync/trigger')
+    assert second.status_code == 200
+    assert second.json() == {'status': 'started'}
+
+    await _drain_tasks()
+    assert sync_mock.run.await_count == 2

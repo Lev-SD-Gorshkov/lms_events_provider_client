@@ -10,6 +10,7 @@ from app.repositories.protocols import (
     PlaceRepository,
     SyncMetadataRepository,
 )
+from app.statuses import SyncStatus
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ class SyncEventsUsecase:
         await self._sync_meta_repo.upsert(
             last_sync_time=datetime.now(UTC),
             last_changed_at=changed_at,
-            sync_status='running',
+            sync_status=SyncStatus.RUNNING,
         )
 
         try:
@@ -54,7 +55,7 @@ class SyncEventsUsecase:
             await self._sync_meta_repo.upsert(
                 last_sync_time=datetime.now(UTC),
                 last_changed_at=changed_at,
-                sync_status='error',
+                sync_status=SyncStatus.ERROR,
             )
             logger.exception('Sync failed, last changed at %s', changed_at)
             raise
@@ -64,7 +65,7 @@ class SyncEventsUsecase:
             last_changed_at=(
                 max_changed_at if max_changed_at is not None else changed_at
             ),
-            sync_status='success',
+            sync_status=SyncStatus.SUCCESS,
         )
 
     async def _sync_events(self, changed_at: datetime) -> datetime | None:
@@ -74,7 +75,7 @@ class SyncEventsUsecase:
             client=self._client,
             first_url=self._client.first_events_url(changed_at.strftime('%Y-%m-%d')),
         )
-        async for event in paginator.aiter():
+        async for event in paginator:
             await self._place_repo.upsert(event.place)
             await self._event_repo.upsert(event)
 

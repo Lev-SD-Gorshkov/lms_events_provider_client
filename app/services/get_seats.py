@@ -7,6 +7,7 @@ from app.provider.dto import SeatsDTO
 from app.repositories.protocols import EventRepository
 from app.services.cache import SeatsCacheProtocol
 from app.services.exceptions import EventNotFound, EventUnexpectedStatus
+from app.statuses import EventStatus
 
 
 class GetSeatsUsecase:
@@ -28,7 +29,7 @@ class GetSeatsUsecase:
         if event is None:
             raise EventNotFound(f'Event {event_id} not found')
 
-        if event.status != 'published':
+        if event.status != EventStatus.PUBLISHED:
             raise EventUnexpectedStatus(f'Event {event_id} is not published')
 
         return await self._seats_cache.get_or_fetch(

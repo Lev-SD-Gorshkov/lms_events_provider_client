@@ -9,6 +9,7 @@ from app.models.place import Place
 from app.models.sync_meta import SyncMeta
 from app.models.ticket import Ticket
 from app.provider.dto import EventDTO, PlaceDTO
+from app.statuses import SyncStatus
 
 
 @runtime_checkable
@@ -54,7 +55,7 @@ class SyncMetadataRepository(Protocol):
         self,
         last_sync_time: datetime,
         last_changed_at: datetime | None,
-        sync_status: str,
+        sync_status: SyncStatus,
     ) -> SyncMeta: ...
 
 

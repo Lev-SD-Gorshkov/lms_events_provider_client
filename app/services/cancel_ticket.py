@@ -10,8 +10,9 @@ from app.provider.errors import (
 )
 from app.repositories.protocols import TicketRepository
 from app.services.exceptions import (
+    ProviderCommunicationError,
+    ProviderUnavailableError,
     TicketNotFound,
-    ValidationError,
 )
 
 
@@ -36,11 +37,11 @@ class CancelTicketUsecase:
         except EventsProviderNotFound as exc:
             raise TicketNotFound(f'Ticket {ticket_id} not found at provider') from exc
         except EventsProviderAuthError as exc:
-            raise ValidationError(
+            raise ProviderCommunicationError(
                 f'Provider auth error while cancelling ticket: {exc}'
             ) from exc
         except EventsProviderError as exc:
-            raise ValidationError(
+            raise ProviderUnavailableError(
                 f'Provider error while cancelling ticket: {exc}'
             ) from exc
 
