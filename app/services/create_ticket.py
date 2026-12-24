@@ -18,6 +18,7 @@ from app.services.exceptions import (
     ProviderUnavailableError,
     ValidationError,
 )
+from app.statuses import EventStatus
 
 
 class CreateTicketUsecase:
@@ -47,7 +48,7 @@ class CreateTicketUsecase:
         if event is None:
             raise EventNotFound(f'Event {event_id} not found')
 
-        if event.status != 'published':
+        if event.status != EventStatus.PUBLISHED:
             raise EventUnexpectedStatus(f'Event {event_id} is not published')
 
         if event.registration_deadline < datetime.now(UTC):

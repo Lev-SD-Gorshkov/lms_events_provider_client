@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.statuses import EventStatus
+
 
 class PlaceDTO(BaseModel):
     id: str
@@ -21,7 +23,7 @@ class EventDTO(BaseModel):
     place: PlaceDTO
     event_time: datetime
     registration_deadline: datetime
-    status: str
+    status: EventStatus
     number_of_visitors: int
     changed_at: datetime
     created_at: datetime
