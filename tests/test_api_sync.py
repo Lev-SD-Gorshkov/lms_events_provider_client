@@ -90,7 +90,8 @@ async def test_trigger_sync_run_failure_still_200(client, sync_mock) -> None:
 
 @pytest.mark.asyncio
 async def test_trigger_sync_conflict_while_running(client, sync_mock) -> None:
-    """Повторный POST /api/sync/trigger во время синка — 409."""
+    """Повторный POST /api/sync/trigger во время синка — 202 already_running,
+    новая задача не создаётся."""
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -108,7 +109,8 @@ async def test_trigger_sync_conflict_while_running(client, sync_mock) -> None:
     await asyncio.wait_for(started.wait(), timeout=1)
 
     second = await client.post('/api/sync/trigger')
-    assert second.status_code == 409
+    assert second.status_code == 202
+    assert second.json() == {'status': 'already_running'}
 
     # отпускаем синк и дожидаемся задачи, чтобы не оставить висящий lock
     release.set()

@@ -6,7 +6,7 @@ import asyncio
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 
 from app.api.dependencies import get_sync_events_usecase
 from app.schemas import SyncTriggerResponse
@@ -41,10 +41,12 @@ def _on_done(task: asyncio.Task) -> None:
 async def trigger_sync(
     usecase: SyncEventsUsecaseDep,
     request: Request,
+    response: Response,
 ) -> SyncTriggerResponse:
     lock = _get_sync_lock(request.app)
     if lock.locked():
-        raise HTTPException(status_code=409, detail='Sync already running')
+        response.status_code = 202
+        return SyncTriggerResponse(status='already_running')
 
     await lock.acquire()
     task = asyncio.create_task(usecase.run())
