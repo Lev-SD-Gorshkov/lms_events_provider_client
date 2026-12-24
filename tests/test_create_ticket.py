@@ -7,12 +7,18 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.provider.dto import SeatsDTO, TicketDTO
+from app.provider.errors import (
+    EventsProviderAuthError,
+    EventsProviderError,
+)
 from app.repositories.protocols import EventRepository, TicketRepository
 from app.services.cache import SeatsCacheProtocol
 from app.services.create_ticket import CreateTicketUsecase
 from app.services.exceptions import (
     EventNotFound,
     EventUnexpectedStatus,
+    ProviderCommunicationError,
+    ProviderUnavailableError,
     ValidationError,
 )
 
@@ -170,7 +176,7 @@ async def test_create_ticket_seat_not_available() -> None:
 async def test_create_ticket_provider_error_on_register() -> None:
     event_id = UUID('11111111-1111-1111-1111-111111111111')
     client = MagicMock()
-    client.register = AsyncMock(side_effect=RuntimeError('provider exploded'))
+    client.register = AsyncMock(side_effect=EventsProviderError('provider exploded'))
     event_repo = MagicMock(spec=EventRepository)
     event_repo.get_by_id = AsyncMock(return_value=_event())
     ticket_repo = MagicMock(spec=TicketRepository)
@@ -178,7 +184,7 @@ async def test_create_ticket_provider_error_on_register() -> None:
     cache.get_or_fetch = AsyncMock(return_value=['A1'])
 
     usecase = CreateTicketUsecase(client, event_repo, ticket_repo, cache)
-    with pytest.raises(RuntimeError, match='provider exploded'):
+    with pytest.raises(ProviderUnavailableError, match='provider exploded'):
         await usecase.create(
             event_id=event_id,
             first_name='Ivan',
@@ -186,6 +192,83 @@ async def test_create_ticket_provider_error_on_register() -> None:
             email='ivan@example.com',
             seat='A1',
         )
+    assert ticket_repo.upsert_by_ticket_id.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_create_ticket_unexpected_error_propagates() -> None:
+    """Неизвестная ошибка пробрасывается как есть — не маскируется под 5xx."""
+    event_id = UUID('11111111-1111-1111-1111-111111111111')
+    client = MagicMock()
+    client.register = AsyncMock(side_effect=RuntimeError('unexpected'))
+    event_repo = MagicMock(spec=EventRepository)
+    event_repo.get_by_id = AsyncMock(return_value=_event())
+    ticket_repo = MagicMock(spec=TicketRepository)
+    cache = MagicMock(spec=SeatsCacheProtocol)
+    cache.get_or_fetch = AsyncMock(return_value=['A1'])
+
+    usecase = CreateTicketUsecase(client, event_repo, ticket_repo, cache)
+    with pytest.raises(RuntimeError, match='unexpected'):
+        await usecase.create(
+            event_id=event_id,
+            first_name='Ivan',
+            last_name='Petrov',
+            email='ivan@example.com',
+            seat='A1',
+        )
+    assert ticket_repo.upsert_by_ticket_id.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_create_ticket_provider_auth_error_on_register() -> None:
+    event_id = UUID('11111111-1111-1111-1111-111111111111')
+    client = MagicMock()
+    client.register = AsyncMock(side_effect=EventsProviderAuthError('auth failed'))
+    event_repo = MagicMock(spec=EventRepository)
+    event_repo.get_by_id = AsyncMock(return_value=_event())
+    ticket_repo = MagicMock(spec=TicketRepository)
+    cache = MagicMock(spec=SeatsCacheProtocol)
+    cache.get_or_fetch = AsyncMock(return_value=['A1'])
+
+    usecase = CreateTicketUsecase(client, event_repo, ticket_repo, cache)
+    with pytest.raises(ProviderCommunicationError):
+        await usecase.create(
+            event_id=event_id,
+            first_name='Ivan',
+            last_name='Petrov',
+            email='ivan@example.com',
+            seat='A1',
+        )
+    assert ticket_repo.upsert_by_ticket_id.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_create_ticket_provider_error_on_fetch_seats() -> None:
+    event_id = UUID('11111111-1111-1111-1111-111111111111')
+    client = MagicMock()
+    client.seats = AsyncMock(side_effect=EventsProviderError('seats unavailable'))
+
+    event_repo = MagicMock(spec=EventRepository)
+    event_repo.get_by_id = AsyncMock(return_value=_event())
+    ticket_repo = MagicMock(spec=TicketRepository)
+
+    cache = MagicMock(spec=SeatsCacheProtocol)
+
+    async def get_or_fetch(key, fetcher):
+        return await fetcher()
+
+    cache.get_or_fetch = AsyncMock(side_effect=get_or_fetch)
+
+    usecase = CreateTicketUsecase(client, event_repo, ticket_repo, cache)
+    with pytest.raises(ProviderUnavailableError):
+        await usecase.create(
+            event_id=event_id,
+            first_name='Ivan',
+            last_name='Petrov',
+            email='ivan@example.com',
+            seat='A1',
+        )
+    client.register.assert_not_called()
     assert ticket_repo.upsert_by_ticket_id.call_count == 0
 
 

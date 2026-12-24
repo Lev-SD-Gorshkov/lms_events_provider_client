@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         ttl_seconds=settings.seats_cache_ttl_seconds
     )
     app.state.sync_tasks = set()
+    app.state.sync_lock = asyncio.Lock()
     sync_usecase = SyncEventsUsecase(
         client=app.state.client,
         event_repo=SqlAlchemyEventRepository(session_factory=SessionMaker),

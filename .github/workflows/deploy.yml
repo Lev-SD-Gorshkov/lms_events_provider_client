@@ -26,8 +26,44 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Test
+        env:
+          DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+          EVENTS_PROVIDER_BASE_URL: http://localhost:8000
+          EVENTS_PROVIDER_API_KEY: dummy-key-for-tests
+        run: uv run pytest
+
   build:
-    needs: lint
+    needs: [lint, test]
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.meta.outputs.tags }}

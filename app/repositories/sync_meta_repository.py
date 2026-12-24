@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.sync_meta import SyncMeta
+from app.statuses import SyncStatus
 
 _SYNC_META_ID = 1
 _SYNC_META_UPDATABLE = ('last_sync_time', 'last_changed_at', 'sync_status')
@@ -19,7 +20,7 @@ class SqlAlchemySyncMetaRepository:
     def _sync_meta_values(
         self,
         last_sync_time: datetime,
-        sync_status: str,
+        sync_status: SyncStatus,
         last_changed_at: datetime | None,
     ) -> dict[str, object]:
         values = {
@@ -34,7 +35,7 @@ class SqlAlchemySyncMetaRepository:
         self,
         last_sync_time: datetime,
         last_changed_at: datetime | None,
-        sync_status: str,
+        sync_status: SyncStatus,
     ) -> SyncMeta:
         """Вставить или обновить единственную строку синк-метаданных."""
         values = self._sync_meta_values(last_sync_time, sync_status, last_changed_at)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -35,11 +35,13 @@ router = APIRouter(prefix='/api')
 EVENTS_PATH = '/api/events/'
 
 
-def _page_url(base: str, page: int, date_from: date | None = None) -> str:
-    params: dict[str, int | str] = {'page': page}
+def _page_url(
+    base: str, page: int, page_size: int, date_from: date | None = None
+) -> str:
+    params: dict[str, int | str] = {'page': page, 'page_size': page_size}
     if date_from is not None:
         params['date_from'] = date_from.isoformat()
-    return f'{base}{EVENTS_PATH}{urlencode(params)}'
+    return urljoin(f'{base}/', f'{EVENTS_PATH}?{urlencode(params)}')
 
 
 @router.get('/events', response_model=EventsPageResponse)
@@ -60,10 +62,10 @@ async def get_events(
     base = str(request.base_url).rstrip('/')
     next_url = None
     if offset + page_size < count:
-        next_url = _page_url(base, page + 1, date_from)
+        next_url = _page_url(base, page + 1, page_size, date_from)
     previous_url = None
     if page > 1:
-        previous_url = _page_url(base, page - 1, date_from)
+        previous_url = _page_url(base, page - 1, page_size, date_from)
 
     return EventsPageResponse(
         count=count,

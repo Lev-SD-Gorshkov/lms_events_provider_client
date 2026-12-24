@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import TypeVar
+from urllib.parse import urlencode, urljoin
 
 import httpx
 from pydantic import BaseModel
@@ -36,7 +37,11 @@ class EventsProviderClient:
         await self._client.aclose()
 
     def first_events_url(self, changed_at: str) -> str:
-        return f'{self._base_url}/api/events/?changed_at={changed_at}'
+        params = urlencode({'changed_at': changed_at})
+        return urljoin(
+            f'{self._base_url}/',
+            f'api/events/?{params}',
+        )
 
     async def events_page(self, url: str) -> EventsPageDTO:
         return await self._request('GET', url, EventsPageDTO)
@@ -79,7 +84,7 @@ class EventsProviderClient:
                 if attempt < self._max_attempts:
                     backoff = 2 ** (attempt - 1)
                     logger.warning(
-                        'TransportError (%s), retry %d%d in %ds',
+                        'TransportError (%s), retry %d/%d in %ds',
                         exc,
                         attempt,
                         self._max_attempts,

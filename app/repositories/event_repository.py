@@ -8,7 +8,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.event import Event
-from app.models.place import Place
 from app.provider.dto import EventDTO
 
 _EVENT_UPDATABLE = (
@@ -21,7 +20,6 @@ _EVENT_UPDATABLE = (
     'changed_at',
     'status_changed_at',
 )
-_PLACE_UPDATABLE = ('name', 'city', 'address', 'seats_pattern', 'changed_at')
 
 
 class SqlAlchemyEventRepository:
@@ -46,52 +44,22 @@ class SqlAlchemyEventRepository:
             ),
         }
 
-    def _place_values(self, dto: EventDTO) -> dict[str, object]:
-        place = dto.place
-        return {
-            'id': UUID(place.id),
-            'name': place.name,
-            'city': place.city,
-            'address': place.address,
-            'seats_pattern': place.seats_pattern,
-            'changed_at': place.changed_at,
-            'created_at': place.created_at,
-        }
-
-    def _upsert_place_stmt(self, dto: EventDTO):
-        values = self._place_values(dto)
-        return (
-            insert(Place)
-            .values(values)
-            .on_conflict_do_update(
-                index_elements=[Place.id],
-                set_={col: values[col] for col in _PLACE_UPDATABLE},
-            )
-        )
-
-    def _upsert_event_stmt(self, dto: EventDTO):
-        values = self._event_values(dto)
-        return (
-            insert(Event)
-            .values(values)
-            .on_conflict_do_update(
-                index_elements=[Event.id],
-                set_={col: values[col] for col in _EVENT_UPDATABLE},
-            )
-        )
-
     async def upsert(self, dto: EventDTO) -> Event:
         """Вставить или обновить событие вместе со связанным местом."""
-        async with self._session_factory() as session:
-            await session.execute(self._upsert_place_stmt(dto))
-            await session.execute(self._upsert_event_stmt(dto))
-            await session.commit()
-            result = await session.scalars(
-                select(Event).where(Event.id == UUID(dto.id))
+        stmt = (
+            insert(Event)
+            .values(self._event_values(dto))
+            .on_conflict_do_update(
+                index_elements=[Event.id],
+                set_={col: self._event_values(dto)[col] for col in _EVENT_UPDATABLE},
             )
-            event = result.first()
-        assert event is not None
-        return event
+            .returning(Event)
+        )
+        async with self._session_factory() as session:
+            result = await session.scalars(stmt)
+            event = result.one()
+            await session.commit()
+            return event
 
     async def get_by_id(self, event_id: UUID) -> Event | None:
         async with self._session_factory() as session:

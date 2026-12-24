@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
@@ -49,8 +50,8 @@ def _make_event_dto(
 
 
 @pytest.mark.asyncio
-async def test_event_upsert_execute_commit_select() -> None:
-    """Upsert: place upsert, event upsert, commit, select по id."""
+async def test_event_upsert_returning_one_commit() -> None:
+    """Upsert: один запрос с RETURNING, один commit, возврат строки."""
     factory, session = make_session_factory()
     repo = SqlAlchemyEventRepository(session_factory=factory)
     dto = _make_event_dto()
@@ -58,7 +59,7 @@ async def test_event_upsert_execute_commit_select() -> None:
     mock_event = MagicMock()
     mock_event.id = UUID(dto.id)
     mock_event.name = dto.name
-    session.scalars.return_value.first.return_value = mock_event
+    session.scalars.return_value.one.return_value = mock_event
 
     result = await repo.upsert(dto)
 
@@ -66,48 +67,38 @@ async def test_event_upsert_execute_commit_select() -> None:
     assert result.id == UUID(dto.id)
     assert result.name == dto.name
 
-    place_sql = compile_sql(session.execute.call_args_list[0].args[0]).lower()
-    event_sql = compile_sql(session.execute.call_args_list[1].args[0]).lower()
+    stmt = session.scalars.call_args_list[0].args[0]
+    sql = compile_sql(stmt).lower()
 
-    assert 'insert into places' in place_sql
-    assert 'on conflict (id) do update' in place_sql
-    assert 'insert into events' in event_sql
-    assert 'on conflict (id) do update' in event_sql
+    assert 'insert into events' in sql
+    assert 'on conflict (id) do update' in sql
+    assert 'returning' in sql
+    assert 'insert into places' not in sql
 
-    assert session.execute.await_count == 2
-    session.commit.assert_awaited_once()
     assert session.scalars.await_count == 1
+    session.commit.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_event_upsert_updatable_columns_only() -> None:
-    """Upsert места: все обновляемые колонки в set."""
+    """Upsert события: обновляемые колонки в set, id и created_at — нет."""
     factory, session = make_session_factory()
     repo = SqlAlchemyEventRepository(session_factory=factory)
     dto = _make_event_dto()
 
-    session.scalars.return_value.first.return_value = MagicMock()
+    session.scalars.return_value.one.return_value = MagicMock()
     await repo.upsert(dto)
 
-    place_stmt = session.execute.call_args_list[0].args[0]
-    event_stmt = session.execute.call_args_list[1].args[0]
-    place_params = compile_params(place_stmt)
-    event_params = compile_params(event_stmt)
+    stmt = session.scalars.call_args_list[0].args[0]
+    params = compile_params(stmt)
+    event_set = extract_set_part(stmt)
 
-    # place: обновляемые колонки есть, идентичность — нет
-    place_set = extract_set_part(place_stmt)
-    assert 'name =' in place_set
-    assert 'city =' in place_set
-    assert 'changed_at =' in place_set
-    assert 'id =' not in place_set
-    assert 'created_at =' not in place_set
-
-    # event: status_changed_at в set, created_at в values, но не в set
-    event_set = extract_set_part(event_stmt)
+    assert 'place_id =' in event_set
     assert 'status_changed_at =' in event_set
+    assert not re.search(r'\bid =', event_set)  # сам id, но не place_id
     assert 'created_at =' not in event_set
-    assert 'created_at' in place_params  # values содержит created_at
-    assert 'status_changed_at' in event_params
+    assert 'created_at' in params  # values содержит created_at
+    assert 'status_changed_at' in params
 
 
 @pytest.mark.asyncio
@@ -118,11 +109,11 @@ async def test_event_upsert_status_changed_at_null_falls_back_to_changed_at() ->
     dto = _make_event_dto()
     dto.status_changed_at = None
 
-    session.scalars.return_value.first.return_value = MagicMock()
+    session.scalars.return_value.one.return_value = MagicMock()
     await repo.upsert(dto)
 
-    event_stmt = session.execute.call_args_list[1].args[0]
-    params = compile_params(event_stmt)
+    stmt = session.scalars.call_args_list[0].args[0]
+    params = compile_params(stmt)
     assert params['status_changed_at'] == datetime.fromisoformat(
         '2026-05-15T12:00:00+00:00'
     )
@@ -135,14 +126,14 @@ async def test_event_upsert_place_id_is_uuid() -> None:
     repo = SqlAlchemyEventRepository(session_factory=factory)
     dto = _make_event_dto()
 
-    session.scalars.return_value.first.return_value = MagicMock()
+    session.scalars.return_value.one.return_value = MagicMock()
     await repo.upsert(dto)
 
-    place_params = compile_params(session.execute.call_args_list[0].args[0])
-    event_params = compile_params(session.execute.call_args_list[1].args[0])
-    assert place_params['id'] == UUID(dto.place.id)
-    assert isinstance(place_params['id'], UUID)
-    assert event_params['place_id'] == UUID(dto.place.id)
+    stmt = session.scalars.call_args_list[0].args[0]
+    params = compile_params(stmt)
+    assert isinstance(params['place_id'], UUID)
+    assert params['place_id'] == UUID(dto.place.id)
+    assert params['id'] == UUID(dto.id)
 
 
 @pytest.mark.asyncio
@@ -258,16 +249,3 @@ async def test_event_get_page_with_date_from() -> None:
     assert 'limit' in sql
     assert 10 in params.values() and 20 in params.values()
     assert datetime.fromisoformat('2026-06-01') in compile_params(stmt).values()
-
-
-@pytest.mark.asyncio
-async def test_event_upsert_asserts_not_none() -> None:
-    """Если select вернёт None — упёрётся в AssertionError."""
-    factory, session = make_session_factory()
-    repo = SqlAlchemyEventRepository(session_factory=factory)
-    dto = _make_event_dto()
-
-    session.scalars.return_value.first.return_value = None
-
-    with pytest.raises(AssertionError):
-        await repo.upsert(dto)

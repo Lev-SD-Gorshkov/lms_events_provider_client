@@ -55,7 +55,7 @@ def test_paginator_aiter_returns_self() -> None:
     paginator = EventsPaginator(
         client, 'https://api.example.com/api/events/?changed_at=2026-01-01'
     )
-    assert paginator.aiter() is paginator
+    assert paginator.__aiter__() is paginator
 
 
 @pytest.mark.asyncio
@@ -105,7 +105,7 @@ async def test_paginator_one_page() -> None:
 
     # повторное исчерпание — снова StopAsyncIteration, без нового запроса
     with pytest.raises(StopAsyncIteration):
-        await paginator.anext()
+        await anext(paginator)
     client.events_page.assert_called_once()
 
 
@@ -120,7 +120,7 @@ async def test_paginator_zero_events() -> None:
     )
 
     events = []
-    async for event in paginator.aiter():
+    async for event in paginator:
         events.append(event.id)
 
     assert events == []
@@ -143,7 +143,7 @@ async def test_paginator_empty_page_in_middle() -> None:
     )
 
     events = []
-    async for event in paginator.aiter():
+    async for event in paginator:
         events.append(event.id)
 
     assert events == ['e1']
