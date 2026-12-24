@@ -14,8 +14,9 @@ from app.provider.errors import (
 from app.repositories.protocols import TicketRepository
 from app.services.cancel_ticket import CancelTicketUsecase
 from app.services.exceptions import (
+    ProviderCommunicationError,
+    ProviderUnavailableError,
     TicketNotFound,
-    ValidationError,
 )
 
 
@@ -92,7 +93,7 @@ async def test_cancel_ticket_provider_auth_error() -> None:
     ticket_repo.get_by_id = AsyncMock(return_value=_ticket())
 
     usecase = CancelTicketUsecase(client, ticket_repo)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ProviderCommunicationError):
         await usecase.cancel(ticket_id)
 
     assert ticket_repo.delete.call_count == 0
@@ -109,7 +110,7 @@ async def test_cancel_ticket_provider_error() -> None:
     ticket_repo.get_by_id = AsyncMock(return_value=_ticket())
 
     usecase = CancelTicketUsecase(client, ticket_repo)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ProviderUnavailableError):
         await usecase.cancel(ticket_id)
 
     assert ticket_repo.delete.call_count == 0

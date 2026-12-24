@@ -12,6 +12,8 @@ from fastapi.responses import JSONResponse
 from app.services.exceptions import (
     EventNotFound,
     EventUnexpectedStatus,
+    ProviderCommunicationError,
+    ProviderUnavailableError,
     TicketNotFound,
     ValidationError,
 )
@@ -23,6 +25,10 @@ def domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
         status_code = 404
     elif isinstance(exc, EventUnexpectedStatus):
         status_code = 409
+    elif isinstance(exc, ProviderCommunicationError):
+        status_code = 502
+    elif isinstance(exc, ProviderUnavailableError):
+        status_code = 503
     elif isinstance(exc, ValidationError):
         status_code = 422
     else:
