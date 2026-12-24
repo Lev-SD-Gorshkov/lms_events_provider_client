@@ -10,6 +10,7 @@ class EventStatus(StrEnum):
 
     NEW = 'new'
     PUBLISHED = 'published'
+    FINISHED = 'finished'
 
 
 class SyncStatus(StrEnum):
